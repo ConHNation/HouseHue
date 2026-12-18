@@ -1,0 +1,27 @@
+HAYDEN PRODUCTIONS   /   HouseHue 1.1   /   Windows preview
+
+Open HouseHue.exe on Windows 10/11 with .NET Framework 4.8.
+Unsigned test build. No Node.js needed. Use only on a trusted private lighting network.
+
+1. Create one room or zone in the Hue app on one Hue v2 bridge. Test with a few lamps first.
+2. Preview starts automatically. In Console settings choose the receiving PC's LAN IPv4 and the MA3 sender IPv4. If both apps run on one PC, use its LAN IP for both. In MA3 enable Art-Net unicast to that PC, MA local universe 1 to Art-Net absolute 0. Start an MA session with output unlocked. Set HouseHue universe 0 and address 1.
+3. Confirm MA3 connected and check the incoming level. If a port conflict prevents reception, try another Windows PC with its own destination IP. 
+4. Click Find bridge (online Hue discovery) or enter the Hue Bridge IP. Press its link button, click Connect, then select one room or zone. On subsequent runs your saved bridge and group reconnect automatically. Pairing trusts the first certificate and pins it. To reset after verifying a changed certificate or replaced bridge, choose Console settings then Forget bridge. The key is stored with Windows user protection.
+5. Set a visible look in MA3 before Start live. Confirm the selected group carefully. A zero first frame can switch it off. Stop ends reception, leaving the last look or pending command in effect. After five seconds of signal loss the app returns to Preview. Restart live control after recovery. Always keep manual lighting control available. Exclude emergency and exit lights.
+
+Seven 8-bit offsets. Use a custom fixture. Example start 1.001.
+1 Dimmer. 0 off.
+2 Red, 3 Green, 4 Blue. RGB selects color, dimmer sets brightness.
+5 White temperature. RGB must be zero. 0 cool to 255 warm.
+6 Fade time in 100 ms steps. Snap MA cue to target with raw 50 for a five-second Hue fade.
+7 Shutter1. Snap, default 0. Open 0-127, blackout 128-255. Explicitly reopen to restore current levels. Off requests skip normal rate limiting but wireless latency, errors and pending requests can delay them.
+Normal updates limited to roughly one per second. No ArtPoll. Check actual lamps.
+
+Tested with Mono on Linux, virtual display, local UDP packets and simulated HTTPS Hue v2 endpoints. Native Windows, Windows credential persistence, actual MA3 and Hue hardware remain unverified.
+PowerShell self-test from this folder:
+(Start-Process .\HouseHue.exe -ArgumentList '--test' -Wait -PassThru).ExitCode
+0 means the internal loopback tests passed.
+
+Source is included. Build from a Visual Studio Developer Command Prompt with a modern C# compiler targeting .NET Framework:
+csc /target:winexe /out:HouseHue.exe /win32icon:HouseHue.ico /resource:D.png,D.png /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Security.dll /r:System.Web.Extensions.dll HouseHue.cs
+Based on ConHNation/HouseHue and sinedied/dmx-hue. Hayden Productions artwork remains its owner's property.

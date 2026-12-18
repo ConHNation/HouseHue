@@ -1,4 +1,28 @@
-# HouseHue • grandMA3 onPC
+# HouseHue 1.1 • Hayden Productions
+
+Control a Philips Hue room or zone from one seven-channel grandMA3 fixture.
+
+**[Download HouseHue.exe for Windows](https://github.com/ConHNation/HouseHue/raw/refs/heads/main/Windows/HouseHue.exe)** · [Operator guide](Windows/START-HERE.txt) · [SHA-256](Windows/SHA256.txt)
+
+Windows 10/11 with .NET Framework 4.8. Open the single file. No installer or Node.js required. This unsigned preview build may trigger a Windows warning. Follow your venue's software policy.
+
+### Running a show
+
+1. Open HouseHue. It starts in Preview and reconnects to your saved bridge.
+2. Check the group name and the incoming MA3 level. If the level is zero or the shutter is closed, starting live will switch off the group.
+3. Click **Start live control** and confirm. **Stop live control** leaves the lights at their last commanded look.
+
+![HouseHue in preview with a simulated MA3 signal](Windows/preview.png)
+
+### First time on this PC
+
+Have the console operator set up Art-Net and the seven channels once. Create one room or zone in Hue. Click **Find bridge** (uses Philips Hue's online discovery service) or enter the bridge IP from the Hue app. Press the physical bridge button, click **Connect** and choose the group. Settings are saved for this Windows user. Test a small group before using the whole room.
+
+If MA3 is missing, check **Console settings** and the destination on MA3. After five seconds without signal, HouseHue drops back to Preview. A failed bridge command also stops live control. Confirm the room visually and restart live control after recovery. Keep the Hue app available. Exclude emergency and exit lighting.
+
+The compiled Windows app was tested under Mono with simulated Art-Net and Hue HTTPS traffic. Native Windows, real bridge discovery and real lamp response need on-site verification. See [Windows source](Windows/HouseHue.cs). Hayden Productions artwork remains its owner's property.
+
+## Mac and Node.js edition
 One Hue v2 room or zone on one bridge. Adapted from https://github.com/sinedied/dmx-hue (MIT, see LICENSE). Standalone Node.js 22+ build. No npm dependencies. Stop stock dmx-hue first.
 
 ## Mac setup
