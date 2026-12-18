@@ -1,7 +1,15 @@
-HAYDEN PRODUCTIONS   /   HouseHue 1.2   /   Windows preview
+HAYDEN PRODUCTIONS   /   HouseHue 2.0   /   Windows preview
 
 Open HouseHue.exe on Windows 10/11 with .NET Framework 4.8.
 Unsigned test build. No Node.js needed. Use only on a trusted private lighting network.
+
+Windows operator controls
+
+Keep HouseHue.exe in a permanent folder. If a previous version is running, exit it first. Open the new file and check Launch with Windows once to start in the tray at sign-in for this Windows account. Each launch begins in Preview. If you move the file, enable startup again from the new location.
+
+- Hide to tray, minimize, or click X to keep HouseHue running. Live output continues. Double-click the D near the clock or open the app again to restore it. Only one copy runs per Windows session. Right-click the D and choose Exit HouseHue to quit.
+- Health checks the paired bridge about every 30 seconds. For the selected group it counts light resources and reports offline or impaired connections separately from unknown status. A powered-off light may report a connectivity issue. This is bridge-reported connectivity and does not verify the physical output of a cue.
+- Save diagnostics in the window or tray menu exports a local text file. After a problem, save it promptly and attach it to your support chat with the approximate time and what you expected. Nothing is uploaded automatically. The report includes UTC events, protocol, universe, address, signal status, frame count, sent channel values, acknowledgments and error categories. It excludes bridge keys, certificate pins, names and IP addresses. Recent history rotates between two roughly 512 KiB logs under %LOCALAPPDATA%\Hayden Productions.
 
 Create a Hue Zone named House Lights on one bridge. Add the bulbs you want to move together. Existing rooms can stay as they are. Select that zone in HouseHue. One seven-channel fixture drives one group, with one bridge request per look. Group delivery is wireless and may vary by lamp.
 
@@ -22,7 +30,7 @@ Seven 8-bit offsets. Use a custom fixture. Example start 1.001.
 7 Shutter1. Snap, default 0. Open 0-127, blackout 128-255. Explicitly reopen to restore current levels. Off requests skip normal rate limiting but wireless latency, errors and pending requests can delay them.
 Normal updates limited to roughly one per second. No ArtPoll. Check actual lamps.
 
-Tested with Mono on Linux, virtual display, local UDP packets and simulated HTTPS Hue v2 endpoints. Native Windows, Windows credential persistence, actual MA3 and Hue hardware remain unverified.
+Tested with Mono on Linux, virtual display, local UDP packets and simulated HTTPS Hue v2 endpoints. Windows sign-in, tray, single-instance behavior, native Windows, Windows credential persistence, actual MA3 and Hue hardware remain unverified.
 PowerShell self-test from this folder:
 (Start-Process .\HouseHue.exe -ArgumentList '--test' -Wait -PassThru).ExitCode
 0 means the internal loopback tests passed.

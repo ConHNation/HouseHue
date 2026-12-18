@@ -1,10 +1,18 @@
-# HouseHue 1.2 • Hayden Productions
+# HouseHue 2.0 • Hayden Productions
 
 Control a Philips Hue room or zone from one seven-channel grandMA3 fixture.
 
 **[Download HouseHue.exe for Windows](https://github.com/ConHNation/HouseHue/raw/refs/heads/main/Windows/HouseHue.exe)** · [Operator guide](Windows/START-HERE.txt) · [SHA-256](Windows/SHA256.txt)
 
 Windows 10/11 with .NET Framework 4.8. Open the single file. No installer or Node.js required. This unsigned preview build may trigger a Windows warning. Follow your venue's software policy.
+
+### Windows operator controls
+
+Keep HouseHue.exe in a permanent folder. If a previous version is running, exit it first. Open the new file and check **Launch with Windows** once to start in the tray at sign-in for this Windows account. Each launch begins in Preview. If you move the file, enable startup again from the new location.
+
+- **Hide to tray**, minimize, or click X to keep HouseHue running. Live output continues. Double-click the D near the clock or open the app again to restore it. Only one copy runs per Windows session. Right-click the D and choose **Exit HouseHue** to quit.
+- **Health** checks the paired bridge about every 30 seconds. For the selected group it counts light resources and reports offline or impaired connections separately from unknown status. A powered-off light may report a connectivity issue. This is bridge-reported connectivity and does not verify the physical output of a cue.
+- **Save diagnostics** in the window or tray menu exports a local text file. After a problem, save it promptly and attach it to your support chat with the approximate time and what you expected. Nothing is uploaded automatically. The report includes UTC events, protocol, universe, address, signal status, frame count, sent channel values, acknowledgments and error categories. It excludes bridge keys, certificate pins, names and IP addresses. Recent history rotates between two roughly 512 KiB logs under %LOCALAPPDATA%\Hayden Productions.
 
 ### Running a show
 
@@ -28,7 +36,7 @@ If the port is busy, check for another receiver or MA3 sACN input using it. Do n
 
 If MA3 is missing, check **Console settings** and the destination on MA3. After five seconds without signal, HouseHue drops back to Preview. A failed bridge command also stops live control. Confirm the room visually and restart live control after recovery. Keep the Hue app available. Exclude emergency and exit lighting.
 
-The compiled Windows app was tested under Mono with simulated sACN, Art-Net and Hue HTTPS traffic. Native Windows, real bridge discovery and real lamp response need on-site verification. See [Windows source](Windows/HouseHue.cs). Hayden Productions artwork remains its owner's property.
+The compiled Windows app was tested under Mono with simulated sACN, Art-Net and Hue HTTPS traffic. Windows sign-in, tray, single-instance behavior, native Windows, real bridge discovery and real lamp response need on-site verification. See [Windows source](Windows/HouseHue.cs). Hayden Productions artwork remains its owner's property.
 
 ## Mac and Node.js edition
 One Hue v2 room or zone on one bridge. Adapted from https://github.com/sinedied/dmx-hue (MIT, see LICENSE). Standalone Node.js 22+ build. No npm dependencies. Stop stock dmx-hue first.
