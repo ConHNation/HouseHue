@@ -15,7 +15,7 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 [assembly:AssemblyCompany("Hayden Productions")]
 [assembly:AssemblyProduct("HouseHue")]
 [assembly:AssemblyTitle("HouseHue • Hayden Productions")]
-[assembly:AssemblyVersion("1.1.0.0")]
+[assembly:AssemblyVersion("1.2.0.0")]
 
 class Bridge {
  public string ip,key,pin;
@@ -68,12 +68,15 @@ class Receiver {
  public string target,last;
  public DateTime seen,next;
  public int frames;
- public Receiver(IPAddress local,IPAddress sender,int u,int a,int port=6454){
+ readonly bool sacn;
+ public bool ended;
+ public Receiver(IPAddress local,IPAddress sender,int u,int a,int port=6454,bool useSacn=false){
+  sacn=useSacn;
   source=sender;universe=u;address=a;
   udp=new UdpClient(AddressFamily.InterNetwork);
   try{
-   udp.Client.ExclusiveAddressUse=false;
-   udp.Client.SetSocketOption(SocketOptionLevel.Socket,SocketOptionName.ReuseAddress,true);
+   udp.Client.ExclusiveAddressUse=sacn;
+   if(!sacn)udp.Client.SetSocketOption(SocketOptionLevel.Socket,SocketOptionName.ReuseAddress,true);
    udp.Client.Bind(new IPEndPoint(local,port));
   }catch{udp.Close();throw;}
  }
@@ -95,12 +98,28 @@ class Receiver {
  public void Poll(){
   for(int i=0;i<100 && udp.Available>0;i++){
    IPEndPoint remote=null;var p=udp.Receive(ref remote);
-   if(!remote.Address.Equals(source)||p.Length<18||Encoding.ASCII.GetString(p,0,8)!="Art-Net\0"||
-     p[8]!=0||p[9]!=80||256*p[10]+p[11]<14||p[14]+256*p[15]!=universe)continue;
-   int len=p[16]*256+p[17];
-   if(len<address+6||len>512||p.Length<18+len)continue;
+   if(!remote.Address.Equals(source))continue;
+   int offset;
+   if(sacn){
+    // E1.31 data packets, start code zero. Ignore preview, sync and non-level data.
+    if(p.Length<126 || p[0]!=0 || p[1]!=16 || p[2]!=0 || p[3]!=0 ||
+       Encoding.ASCII.GetString(p,4,12)!="ASC-E1.17\0\0\0" ||
+       BitConverter.ToUInt32(p,18)!=0x04000000 || BitConverter.ToUInt32(p,40)!=0x02000000 ||
+       (p[112]&128)!=0 || p[113]*256+p[114]!=universe ||
+       p[117]!=2 || p[118]!=161 || p[119]!=0 || p[120]!=0 || p[121]!=0 || p[122]!=1 || p[125]!=0)continue;
+    int slots=256*p[123]+p[124]-1;
+    if(slots<address+6||slots>512||p.Length!=126+slots)continue;
+    if((p[112]&64)!=0){ended=true;seen=DateTime.MinValue;current=null;target=null;continue;}
+    offset=125;
+   }else{
+    if(p.Length<18||Encoding.ASCII.GetString(p,0,8)!="Art-Net\0"||
+      p[8]!=0||p[9]!=80||256*p[10]+p[11]<14||p[14]+256*p[15]!=universe)continue;
+    int len=p[16]*256+p[17];
+    if(len<address+6||len>512||p.Length<18+len)continue;
+    offset=17;
+   }
    frames++;seen=DateTime.UtcNow;
-   var f=p.Skip(17+address).Take(7).ToArray();
+   var f=p.Skip(offset+address).Take(7).ToArray();
    if(current==null||!current.SequenceEqual(f)){current=f;target=State(f);}
   }
  }
@@ -134,6 +153,9 @@ class PanelApp:Form {
  }
  string savedGroup="";
  Panel settings;
+ ComboBox protocol;
+ bool activeSacn;
+ string ProtocolName {get{return activeSacn?"sACN":"Art-Net";}}
  Button options;
  bool demoMode;
  Label help;
@@ -165,23 +187,40 @@ class PanelApp:Form {
     socket.Connect("192.0.2.1",9);host=((IPEndPoint)socket.LocalEndPoint).Address.ToString();
    }
   }catch{try{host=Dns.GetHostAddresses(Dns.GetHostName()).First(i=>i.AddressFamily==AddressFamily.InterNetwork).ToString();}catch{}}
-  var labels=new[]{L("Console settings",30,12,510,44,15,true),L("This PC",30,80,190,24),L("MA3 sender",245,80,180,24),L("Universe",445,80,100,24),L("Address",560,80,100,24),L("On the same PC, use the same LAN address in both fields. Send Art-Net unicast to this PC. Default patch is MA 1.001 to Art-Net universe 0.",30,155,620,75)};
+  var labels=new[]{L("Console settings",30,6,270,44,15,true),L("This PC",30,80,190,24),L("MA3 sender",245,80,180,24),L("Universe",445,80,100,24),L("Address",560,80,100,24),L("Use the same address for both fields when MA3 runs here. In MA3 choose Output Unicast and set the destination to This PC. Match the universe above.",30,155,620,75)};
+  protocol=Add(new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},313,16,347,32);
+  protocol.Items.AddRange(new object[]{"sACN  /  Recommended for onPC","Art-Net  /  Legacy"});
+  protocol.SelectedIndex=0;
+  var same=B("Use this PC for MA3",30,320,290,ink);
+  var ips=Add(new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},345,325,315,32);
+  ips.Items.Add(host);
+  try{foreach(var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()){
+   if(nic.OperationalStatus!=System.Net.NetworkInformation.OperationalStatus.Up)continue;
+   foreach(var a in nic.GetIPProperties().UnicastAddresses)
+    if(a.Address.AddressFamily==AddressFamily.InterNetwork&&!ips.Items.Contains(a.Address.ToString()))ips.Items.Add(a.Address.ToString());
+  }}catch{}
+  ips.SelectedIndex=0;
+  same.Click+=(s,e)=>{local.Text=sender.Text=ips.Text;};
+  var tip=L("Pick the MA3 network address on the right, then click Use this PC for MA3.",30,375,630,50,9);
   local=Add(new TextBox{Text=host},30,110,200,30);sender=Add(new TextBox{Text=host},245,110,185,30);
   uni=Add(new NumericUpDown{Maximum=32767},445,110,100,30);
   addr=Add(new NumericUpDown{Minimum=1,Maximum=506,Value=1},560,110,100,30);
+  protocol.SelectedIndexChanged+=(s,e)=>{uni.Minimum=protocol.SelectedIndex==0?1:0;uni.Maximum=protocol.SelectedIndex==0?63999:32767;uni.Value=uni.Minimum;};
+  uni.Minimum=1;uni.Maximum=63999;
   var apply=B("Apply and preview",30,250,290,blue);
   var reset=B("Forget bridge",345,250,200,ink);
   foreach(Control c in labels)settings.Controls.Add(c);
-  settings.Controls.AddRange(new Control[]{local,sender,uni,addr,apply,reset});settings.BringToFront();
+  settings.Controls.AddRange(new Control[]{local,sender,uni,addr,apply,reset,protocol,ips,same,tip});settings.BringToFront();
   if(!demo && File.Exists(path))try{
    var v=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser)).Split('|');
    if(v[0]!=""){hue=new Bridge{ip=v[0],key=v[1],pin=v[2]};bridge.Text=hue.ip;}
    if(v.Length>=8){
     savedGroup=v[3];if(v[4]!=""){local.Text=v[4];sender.Text=v[5];}
+    protocol.SelectedIndex=v.Length>8&&v[8]=="sACN"?0:1;
     uni.Value=int.Parse(v[6]);addr.Value=int.Parse(v[7]);
    }
   }catch{help.Text="Saved setup unavailable. Pair the bridge again.";}
-  options.Click+=(s,e)=>{settings.Visible=!settings.Visible;options.Text=settings.Visible?"Cancel":"Console settings";if(settings.Visible){local.Text=activeLocal;sender.Text=activeSender;uni.Value=activeU;addr.Value=activeA;}};
+  options.Click+=(s,e)=>{settings.Visible=!settings.Visible;options.Text=settings.Visible?"Cancel":"Console settings";if(settings.Visible){protocol.SelectedIndex=activeSacn?0:1;local.Text=activeLocal;sender.Text=activeSender;uni.Value=activeU;addr.Value=activeA;}};
   apply.Click+=(s,e)=>{
    try{IP(local.Text);IP(sender.Text);}catch(Exception ex){MessageBox.Show(ex.Message);return;}
    settings.Hide();options.Text="Console settings";Listen();if(rx!=null)Save();
@@ -209,15 +248,16 @@ class PanelApp:Form {
  void Save(){
   if(demoMode)return;
   try{
-   string data=String.Join("|",hue==null?"":hue.ip,hue==null?"":hue.key,hue==null?"":hue.pin,savedGroup,activeLocal,activeSender,activeU.ToString(),activeA.ToString());
+   string data=String.Join("|",hue==null?"":hue.ip,hue==null?"":hue.key,hue==null?"":hue.pin,savedGroup,activeLocal,activeSender,activeU.ToString(),activeA.ToString(),ProtocolName);
    Directory.CreateDirectory(Path.GetDirectoryName(path));
    File.WriteAllBytes(path,ProtectedData.Protect(Encoding.UTF8.GetBytes(data),null,DataProtectionScope.CurrentUser));
   }catch{help.Text="Could not save settings. You may need to pair again next time.";}
  }
  void Listen(){
   if(rx!=null)rx.udp.Close();rx=null;
-  activeLocal=local.Text;activeSender=sender.Text;activeU=(int)uni.Value;activeA=(int)addr.Value;
-  try{rx=new Receiver(IP(activeLocal),IP(activeSender),activeU,activeA);detail.Text="Preview only. Select a group and check the incoming cue before starting.";}
+  activeLocal=local.Text;activeSender=sender.Text;activeU=(int)uni.Value;activeA=(int)addr.Value;activeSacn=protocol.SelectedIndex==0;
+  try{rx=new Receiver(IP(activeLocal),IP(activeSender),activeU,activeA,activeSacn?5568:6454,activeSacn);detail.Text="Preview only. Select a group and check the incoming cue before starting.";}
+  catch(SocketException ex){status.Text="Cannot start "+ProtocolName+" input";detail.Text=ex.SocketErrorCode==SocketError.AddressNotAvailable?"Choose the current PC address in Console settings.":"Check the PC address and port "+(activeSacn?5568:6454)+". Close duplicate copies, or change protocol on both ends.";}
   catch(Exception ex){status.Text="Cannot receive MA3. Open Console settings.";detail.Text=ex.Message;}
   RefreshButtons();
  }
@@ -265,10 +305,10 @@ class PanelApp:Form {
  async void Tick(){
   var r=rx;if(r==null)return;
   try{r.Poll();}catch(Exception ex){isLive=false;r.udp.Close();rx=null;status.Text="Check console settings";detail.Text=ex.Message;RefreshButtons();return;}
-  if(!Fresh()&&isLive){isLive=false;detail.Text="Signal lost. Last look held. When MA3 returns, start live control again.";}
-  RefreshButtons();
-  if(!Fresh()){status.Text="Preview   /   Waiting for MA3";meter.Text="Send Art-Net to "+activeLocal+"   •   Universe "+activeU+"   •   Address "+activeA;return;}
-  status.Text=(isLive?"LIVE":"Preview")+"   /   MA3 connected   /   "+(r.current[6]>=128?"Blackout":r.current[0]==0?"Lights off":"Dimmer "+Math.Round(r.current[0]*100/255.0)+"%");
+  if((r.ended||!Fresh())&&isLive){isLive=false;detail.Text="Signal lost. Last look held. When MA3 returns, start live control again.";}
+  r.ended=false;RefreshButtons();
+  if(!Fresh()){status.Text="Preview   /   Waiting for MA3";meter.Text= "Send "+ProtocolName+" to "+activeLocal+"   •   Universe "+activeU+"   •   Address "+activeA;return;}
+  status.Text=(isLive?"LIVE":"Preview")+ "   /   "+ProtocolName+" connected   /   "+(r.current[6]>=128?"Blackout":r.current[0]==0?"Lights off":"Dimmer "+Math.Round(r.current[0]*100/255.0)+"%");
   meter.Text="Red "+r.current[1]+"     Green "+r.current[2]+"     Blue "+r.current[3]+"     White "+r.current[4]+"     Fade "+(r.current[5]/10.0)+" s";
   if(!isLive||sending||!r.Due()||DateTime.UtcNow<retry)return;
   string body=r.target;sending=true;r.next=DateTime.UtcNow.AddSeconds(1);
@@ -303,6 +343,17 @@ class PanelApp:Form {
    r.last=r.target;p[24]=127;p[19]=255;send();
    if(!r.target.Contains("xy")||!r.target.Contains("true"))return 5;
    p[18]=0;send();if(!r.target.Contains("false"))return 6;
+  }
+  var v=new Receiver(loop,loop,1,1,0,true);
+  using(v.udp)using(var tx=new UdpClient()){
+   var p=new byte[638];p[1]=16;Encoding.ASCII.GetBytes("ASC-E1.17").CopyTo(p,4);
+   p[16]=114;p[17]=110;p[21]=4;p[38]=114;p[39]=88;p[43]=2;p[108]=100;
+   p[114]=1;p[115]=114;p[116]=11;p[117]=2;p[118]=161;p[122]=1;p[123]=2;p[124]=1;p[126]=200;
+   Action send=()=>{tx.Send(p,p.Length,(IPEndPoint)v.udp.Client.LocalEndPoint);System.Threading.Thread.Sleep(20);v.Poll();};
+   p[112]=128;send();p[112]=0;p[114]=2;send();if(v.frames!=0)return 7;
+   p[114]=1;send();if(!v.Due()||v.current[0]!=200)return 8;
+   p[132]=255;send();if(!v.target.Contains("false"))return 9;
+   p[112]=64;send();if(!v.ended||v.Due())return 10;
   }
   return 0;
  }

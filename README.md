@@ -1,4 +1,4 @@
-# HouseHue 1.1 • Hayden Productions
+# HouseHue 1.2 • Hayden Productions
 
 Control a Philips Hue room or zone from one seven-channel grandMA3 fixture.
 
@@ -16,11 +16,19 @@ Windows 10/11 with .NET Framework 4.8. Open the single file. No installer or Nod
 
 ### First time on this PC
 
-Have the console operator set up Art-Net and the seven channels once. Create one room or zone in Hue. Click **Find bridge** (uses Philips Hue's online discovery service) or enter the bridge IP from the Hue app. Press the physical bridge button, click **Connect** and choose the group. Settings are saved for this Windows user. Test a small group before using the whole room.
+Create a Hue Zone named House Lights on one bridge. Add the bulbs you want to move together. Existing rooms can stay as they are. Select that zone in HouseHue. One seven-channel fixture drives one group, with one bridge request per look. Group delivery is wireless and may vary by lamp.
+
+On the same PC, start grandMA3 onPC with output unlocked and an active session. In HouseHue open Console settings. Choose sACN, select the LAN address used by MA3, click Use this PC for MA3, then Apply and preview. New installations default to sACN. Existing Art-Net settings are retained until changed.
+
+In MA3 DMX Protocols > sACN, enable output on the matching interface. Add one enabled Output Unicast row. Destination IP is the PC address shown in HouseHue. Example patch 1.001 uses local universe 1, amount 1, sACN universe 1 and HouseHue address 1. Use free channels. Keep your other Art-Net outputs unchanged. Avoid sending the same sACN universe from multiple applications. HouseHue uses UDP 5568 only in this mode.
+
+If the port is busy, check for another receiver or MA3 sACN input using it. Do not disable inputs needed by the show. Fallback is Art-Net unicast on both ends (absolute 0, address 1) or a separate PC. Verify Preview before going live. The app holds the last look and exits live on stream termination or five seconds of signal loss.
+
+ Click **Find bridge** (uses Philips Hue's online discovery service) or enter the bridge IP from the Hue app. Press the physical bridge button, click **Connect** and choose the group. Settings are saved for this Windows user. Test a small group before using the whole room.
 
 If MA3 is missing, check **Console settings** and the destination on MA3. After five seconds without signal, HouseHue drops back to Preview. A failed bridge command also stops live control. Confirm the room visually and restart live control after recovery. Keep the Hue app available. Exclude emergency and exit lighting.
 
-The compiled Windows app was tested under Mono with simulated Art-Net and Hue HTTPS traffic. Native Windows, real bridge discovery and real lamp response need on-site verification. See [Windows source](Windows/HouseHue.cs). Hayden Productions artwork remains its owner's property.
+The compiled Windows app was tested under Mono with simulated sACN, Art-Net and Hue HTTPS traffic. Native Windows, real bridge discovery and real lamp response need on-site verification. See [Windows source](Windows/HouseHue.cs). Hayden Productions artwork remains its owner's property.
 
 ## Mac and Node.js edition
 One Hue v2 room or zone on one bridge. Adapted from https://github.com/sinedied/dmx-hue (MIT, see LICENSE). Standalone Node.js 22+ build. No npm dependencies. Stop stock dmx-hue first.

@@ -1,13 +1,18 @@
-HAYDEN PRODUCTIONS   /   HouseHue 1.1   /   Windows preview
+HAYDEN PRODUCTIONS   /   HouseHue 1.2   /   Windows preview
 
 Open HouseHue.exe on Windows 10/11 with .NET Framework 4.8.
 Unsigned test build. No Node.js needed. Use only on a trusted private lighting network.
 
-1. Create one room or zone in the Hue app on one Hue v2 bridge. Test with a few lamps first.
-2. Preview starts automatically. In Console settings choose the receiving PC's LAN IPv4 and the MA3 sender IPv4. If both apps run on one PC, use its LAN IP for both. In MA3 enable Art-Net unicast to that PC, MA local universe 1 to Art-Net absolute 0. Start an MA session with output unlocked. Set HouseHue universe 0 and address 1.
-3. Confirm MA3 connected and check the incoming level. If a port conflict prevents reception, try another Windows PC with its own destination IP. 
-4. Click Find bridge (online Hue discovery) or enter the Hue Bridge IP. Press its link button, click Connect, then select one room or zone. On subsequent runs your saved bridge and group reconnect automatically. Pairing trusts the first certificate and pins it. To reset after verifying a changed certificate or replaced bridge, choose Console settings then Forget bridge. The key is stored with Windows user protection.
-5. Set a visible look in MA3 before Start live. Confirm the selected group carefully. A zero first frame can switch it off. Stop ends reception, leaving the last look or pending command in effect. After five seconds of signal loss the app returns to Preview. Restart live control after recovery. Always keep manual lighting control available. Exclude emergency and exit lights.
+Create a Hue Zone named House Lights on one bridge. Add the bulbs you want to move together. Existing rooms can stay as they are. Select that zone in HouseHue. One seven-channel fixture drives one group, with one bridge request per look. Group delivery is wireless and may vary by lamp.
+
+On the same PC, start grandMA3 onPC with output unlocked and an active session. In HouseHue open Console settings. Choose sACN, select the LAN address used by MA3, click Use this PC for MA3, then Apply and preview. New installations default to sACN. Existing Art-Net settings are retained until changed.
+
+In MA3 DMX Protocols > sACN, enable output on the matching interface. Add one enabled Output Unicast row. Destination IP is the PC address shown in HouseHue. Example patch 1.001 uses local universe 1, amount 1, sACN universe 1 and HouseHue address 1. Use free channels. Keep your other Art-Net outputs unchanged. Avoid sending the same sACN universe from multiple applications. HouseHue uses UDP 5568 only in this mode.
+
+If the port is busy, check for another receiver or MA3 sACN input using it. Do not disable inputs needed by the show. Fallback is Art-Net unicast on both ends (absolute 0, address 1) or a separate PC. Verify Preview before going live. The app holds the last look and exits live on stream termination or five seconds of signal loss.
+
+Click Find bridge (online Hue discovery) or enter the Hue Bridge IP. Press its link button, click Connect, then select one room or zone. On subsequent runs your saved bridge and group reconnect automatically. Pairing trusts the first certificate and pins it. To reset after verifying a changed certificate or replaced bridge, choose Console settings then Forget bridge. The key is stored with Windows user protection.
+Set a visible look in MA3 before Start live. Confirm the selected group carefully. A zero first frame can switch it off. Stop ends reception, leaving the last look or pending command in effect. After five seconds of signal loss the app returns to Preview. Restart live control after recovery. Always keep manual lighting control available. Exclude emergency and exit lights.
 
 Seven 8-bit offsets. Use a custom fixture. Example start 1.001.
 1 Dimmer. 0 off.
