@@ -1,10 +1,28 @@
-# HouseHue 2.0 • Hayden Productions
+# HouseHue 2.1 • Hayden Productions
 
 Control a Philips Hue room or zone from one seven-channel grandMA3 fixture.
 
-**[Download HouseHue.exe for Windows](https://github.com/ConHNation/HouseHue/raw/refs/heads/main/Windows/HouseHue.exe)** · [Operator guide](Windows/START-HERE.txt) · [SHA-256](Windows/SHA256.txt)
+**[Download HouseHue.exe for Windows](https://github.com/ConHNation/HouseHue/raw/refs/heads/main/Windows/HouseHue.exe)** · **[Download the MA3 fixture](https://github.com/ConHNation/HouseHue/raw/refs/heads/main/Fixtures/Hayden_Productions@HouseHue.gdtf)** · [Operator guide](Windows/START-HERE.txt) · [SHA-256](Windows/SHA256.txt)
 
 Windows 10/11 with .NET Framework 4.8. Open the single file. No installer or Node.js required. This unsigned preview build may trigger a Windows warning. Follow your venue's software policy.
+
+### HouseHue 2.1 for Windows
+
+- **Full white** sends the selected group to 100% at about 3000 K, with no programmed fade. It pauses MA3 immediately, waits for any current command and works without an incoming console signal. Verify the room visually. Check the cue, then click **Start live control** to return to MA3. This needs a working PC, bridge and compatible lights. Keep separate manual and emergency lighting controls available.
+- The tray badge is green for live, yellow for Preview or manual control, and red for detected faults. Red takes priority. Hover for the mode and open the app for details.
+- Launch at sign-in waits 10 seconds for networking. HouseHue requests that Windows prevent idle system sleep during live control. This does not override manual sleep or a closed laptop lid.
+- The app retries failed listener and saved bridge connections. Saved bridge rediscovery can use Philips Hue online discovery after repeated connection failures and requires the previously pinned certificate. Recovery does not replay a failed cue or automatically resume live output.
+- A changed PC address can be followed when the saved adapter has one unambiguous replacement IPv4 address. Check the destination in MA3 after a change. If Windows reports a busy port, check other receivers for UDP 5568 (sACN) or 6454 (Art-Net) and match protocol changes at both ends.
+- For updates, exit the older copy from the tray, then replace the executable in the same folder under the same Windows account. Pairing and patch settings stay in the Windows user profile. Unhandled managed exceptions are logged by type and method, without exception messages. After a crash, reopen HouseHue and use **Save diagnostics**.
+
+### One-time MA3 patch
+
+1. Import the supplied GDTF in Patch > Fixture Types using the GDTF import option. Select Hayden Productions / HouseHue / House 7ch. Patch one fixture on seven available consecutive addresses. Match the HouseHue input universe and address to your MA3 output.
+2. Check raw DMX in Preview. All seven channels request Snap. Confirm MA3 honors it, or assign zero individual fade time to these seven attributes. Other stage fixtures can retain their normal cue fades.
+3. For a test look use raw 128 / 0 / 0 / 0 / 255 / 50 / 0. Expect 50% intensity, warm white, 5 seconds, shutter open. Change just the final byte to 255 for blackout and back to 0 to reopen. Confirm the levels in Preview before connecting a small test zone.
+4. Hue Fade on channel 6 uses raw tenths of a second. Named stops include instant, 1, 2, 3, 5, 8, 10, 15, 20 and 25.5 seconds. If MA3 maps the custom attribute differently, check offset 6 directly. CTO is only active with RGB at zero. The imported profile's CTO scale is approximate, so use raw DMX for calibration.
+
+The fixture passes the GDTF 1.2 schema and an independent parser check. Actual MA3 import, snap timing, Windows-specific integrations and hardware remain unverified.
 
 ### Windows operator controls
 
@@ -51,7 +69,7 @@ One Hue v2 room or zone on one bridge. Adapted from https://github.com/sinedied/
 7. Run node house.mjs live 192.168.1.51 only when ready. The first valid frame applies immediately, including all zeros turning the zone off. Ctrl+C or signal loss leaves the last look in place, including any fade underway. Use Hue app for manual recovery after stopping. After manual changes, restart or change the DMX target to resync.
 
 ## Build a custom fixture in MA3
-Menu > Patch > Fixture Types. Create HouseHue with one mode, one geometry and seven consecutive 8-bit channels on it. Assign offsets 1–7. Default all to zero. This is a manual profile recipe. Use raw DMX readout for calibration.
+Menu > Patch > Fixture Types. Create HouseHue with one mode, one geometry and seven consecutive 8-bit channels on it. Assign offsets 1–7. Default all to zero. This is the fallback manual profile recipe. Use raw DMX readout for calibration.
 
 |Offset|Suggested attribute|Raw DMX function|
 |---|---|---|

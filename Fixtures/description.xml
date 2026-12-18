@@ -1,0 +1,111 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<GDTF DataVersion="1.2">
+  <FixtureType Name="HouseHue" ShortName="HouseHue" LongName="Hayden Productions HouseHue" Manufacturer="Hayden Productions" Description="Hue zone with bridge fade time in tenths of a second" FixtureTypeID="8F86D4E9-57D4-440C-BAFE-33690B9524C3">
+    <AttributeDefinitions>
+      <ActivationGroups>
+        <ActivationGroup Name="ColorRGB"/>
+      </ActivationGroups>
+      <FeatureGroups>
+        <FeatureGroup Name="Dimmer" Pretty="Dimmer">
+          <Feature Name="Dimmer"/>
+        </FeatureGroup>
+        <FeatureGroup Name="Color" Pretty="Color">
+          <Feature Name="RGB"/>
+          <Feature Name="Color"/>
+        </FeatureGroup>
+        <FeatureGroup Name="Control" Pretty="Control">
+          <Feature Name="Control"/>
+        </FeatureGroup>
+        <FeatureGroup Name="Beam" Pretty="Beam">
+          <Feature Name="Beam"/>
+        </FeatureGroup>
+      </FeatureGroups>
+      <Attributes>
+        <Attribute Name="Dimmer" Pretty="Dim" Feature="Dimmer.Dimmer" PhysicalUnit="Percent"/>
+        <Attribute Name="ColorAdd_R" Pretty="Red" Feature="Color.RGB" PhysicalUnit="ColorComponent" ActivationGroup="ColorRGB"/>
+        <Attribute Name="ColorAdd_G" Pretty="Green" Feature="Color.RGB" PhysicalUnit="ColorComponent" ActivationGroup="ColorRGB"/>
+        <Attribute Name="ColorAdd_B" Pretty="Blue" Feature="Color.RGB" PhysicalUnit="ColorComponent" ActivationGroup="ColorRGB"/>
+        <Attribute Name="CTO" Pretty="White" Feature="Color.Color" PhysicalUnit="Temperature"/>
+        <Attribute Name="HueFade" Pretty="Hue Fade" Feature="Control.Control" PhysicalUnit="Time"/>
+        <Attribute Name="Shutter1" Pretty="Shutter" Feature="Beam.Beam" PhysicalUnit="None"/>
+      </Attributes>
+    </AttributeDefinitions>
+    <Wheels/>
+    <PhysicalDescriptions/>
+    <Models>
+      <Model Name="Body" Length="0.1" Width="0.1" Height="0.1" PrimitiveType="Cube"/>
+    </Models>
+    <Geometries>
+      <Geometry Name="Base" Model="Body" Position="{1,0,0,0}{0,1,0,0}{0,0,1,0}{0,0,0,1}"/>
+    </Geometries>
+    <DMXModes>
+      <DMXMode Name="House 7ch" Geometry="Base" Description="Set MA fade to zero and use Hue Fade">
+        <DMXChannels>
+          <DMXChannel DMXBreak="1" Offset="1" Geometry="Base" InitialFunction="Base_Dimmer.Dimmer.Dimmer 1" Highlight="255/1">
+            <LogicalChannel Attribute="Dimmer" Snap="Yes" Master="Grand">
+              <ChannelFunction Name="Dimmer 1" Attribute="Dimmer" DMXFrom="0/1" Default="0/1" PhysicalFrom="0" PhysicalTo="100"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="2" Geometry="Base" InitialFunction="Base_ColorAdd_R.ColorAdd_R.ColorAdd_R 1" Highlight="0/1">
+            <LogicalChannel Attribute="ColorAdd_R" Snap="Yes" Master="None">
+              <ChannelFunction Name="ColorAdd_R 1" Attribute="ColorAdd_R" DMXFrom="0/1" Default="0/1" PhysicalFrom="0" PhysicalTo="1"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="3" Geometry="Base" InitialFunction="Base_ColorAdd_G.ColorAdd_G.ColorAdd_G 1" Highlight="0/1">
+            <LogicalChannel Attribute="ColorAdd_G" Snap="Yes" Master="None">
+              <ChannelFunction Name="ColorAdd_G 1" Attribute="ColorAdd_G" DMXFrom="0/1" Default="0/1" PhysicalFrom="0" PhysicalTo="1"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="4" Geometry="Base" InitialFunction="Base_ColorAdd_B.ColorAdd_B.ColorAdd_B 1" Highlight="0/1">
+            <LogicalChannel Attribute="ColorAdd_B" Snap="Yes" Master="None">
+              <ChannelFunction Name="ColorAdd_B 1" Attribute="ColorAdd_B" DMXFrom="0/1" Default="0/1" PhysicalFrom="0" PhysicalTo="1"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="5" Geometry="Base" InitialFunction="Base_CTO.CTO.CTO 1" Highlight="0/1">
+            <LogicalChannel Attribute="CTO" Snap="Yes" Master="None">
+              <ChannelFunction Name="CTO 1" Attribute="CTO" DMXFrom="0/1" Default="0/1" PhysicalFrom="6536" PhysicalTo="2000"/>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="6" Geometry="Base" InitialFunction="Base_HueFade.HueFade.HueFade 1" Highlight="0/1">
+            <LogicalChannel Attribute="HueFade" Snap="Yes" Master="None">
+              <ChannelFunction Name="HueFade 1" Attribute="HueFade" DMXFrom="0/1" Default="0/1" PhysicalFrom="0" PhysicalTo="25.5">
+                <ChannelSet Name="Instant" DMXFrom="0/1" PhysicalFrom="0.0" PhysicalTo="0.0"/>
+                <ChannelSet Name="Custom 1" DMXFrom="1/1" PhysicalFrom="0.1" PhysicalTo="0.9"/>
+                <ChannelSet Name="1 sec" DMXFrom="10/1" PhysicalFrom="1.0" PhysicalTo="1.0"/>
+                <ChannelSet Name="Custom 11" DMXFrom="11/1" PhysicalFrom="1.1" PhysicalTo="1.9"/>
+                <ChannelSet Name="2 sec" DMXFrom="20/1" PhysicalFrom="2.0" PhysicalTo="2.0"/>
+                <ChannelSet Name="Custom 21" DMXFrom="21/1" PhysicalFrom="2.1" PhysicalTo="2.9"/>
+                <ChannelSet Name="3 sec" DMXFrom="30/1" PhysicalFrom="3.0" PhysicalTo="3.0"/>
+                <ChannelSet Name="Custom 31" DMXFrom="31/1" PhysicalFrom="3.1" PhysicalTo="4.9"/>
+                <ChannelSet Name="5 sec" DMXFrom="50/1" PhysicalFrom="5.0" PhysicalTo="5.0"/>
+                <ChannelSet Name="Custom 51" DMXFrom="51/1" PhysicalFrom="5.1" PhysicalTo="7.9"/>
+                <ChannelSet Name="8 sec" DMXFrom="80/1" PhysicalFrom="8.0" PhysicalTo="8.0"/>
+                <ChannelSet Name="Custom 81" DMXFrom="81/1" PhysicalFrom="8.1" PhysicalTo="9.9"/>
+                <ChannelSet Name="10 sec" DMXFrom="100/1" PhysicalFrom="10.0" PhysicalTo="10.0"/>
+                <ChannelSet Name="Custom 101" DMXFrom="101/1" PhysicalFrom="10.1" PhysicalTo="14.9"/>
+                <ChannelSet Name="15 sec" DMXFrom="150/1" PhysicalFrom="15.0" PhysicalTo="15.0"/>
+                <ChannelSet Name="Custom 151" DMXFrom="151/1" PhysicalFrom="15.1" PhysicalTo="19.9"/>
+                <ChannelSet Name="20 sec" DMXFrom="200/1" PhysicalFrom="20.0" PhysicalTo="20.0"/>
+                <ChannelSet Name="Custom 201" DMXFrom="201/1" PhysicalFrom="20.1" PhysicalTo="25.4"/>
+                <ChannelSet Name="25p5 sec" DMXFrom="255/1" PhysicalFrom="25.5" PhysicalTo="25.5"/>
+              </ChannelFunction>
+            </LogicalChannel>
+          </DMXChannel>
+          <DMXChannel DMXBreak="1" Offset="7" Geometry="Base" InitialFunction="Base_Shutter1.Shutter1.Shutter1 1" Highlight="0/1">
+            <LogicalChannel Attribute="Shutter1" Snap="Yes" Master="None">
+              <ChannelFunction Name="Shutter1 1" Attribute="Shutter1" DMXFrom="0/1" Default="0/1" PhysicalFrom="0" PhysicalTo="1">
+                <ChannelSet Name="Open" DMXFrom="0/1"/>
+                <ChannelSet Name="Blackout" DMXFrom="128/1"/>
+              </ChannelFunction>
+            </LogicalChannel>
+          </DMXChannel>
+        </DMXChannels>
+        <Relations/>
+        <FTMacros/>
+      </DMXMode>
+    </DMXModes>
+    <Revisions/>
+    <FTPresets/>
+    <Protocols/>
+  </FixtureType>
+</GDTF>

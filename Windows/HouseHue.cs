@@ -15,7 +15,7 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 [assembly:AssemblyCompany("Hayden Productions")]
 [assembly:AssemblyProduct("HouseHue")]
 [assembly:AssemblyTitle("HouseHue • Hayden Productions")]
-[assembly:AssemblyVersion("2.0.0.0")]
+[assembly:AssemblyVersion("2.1.0.0")]
 
 class Bridge {
  public string ip,key,pin;
@@ -211,7 +211,7 @@ class PanelApp:Form {
   }catch{diagnosticError="History unavailable. Check local storage.";}
  }
  string Snapshot(){
-  return "HouseHue 2.0   "+Environment.OSVersion+"   CLR "+Environment.Version+
+  return "HouseHue 2.1   "+Environment.OSVersion+"   CLR "+Environment.Version+
    "\r\n"+ProtocolName+" universe="+activeU+" address="+activeA+
    " samePC="+(activeLocal==activeSender)+" frames="+(rx==null?0:rx.frames)+
    " fresh="+Fresh()+" live="+isLive+" startup="+launch.Checked+"\r\n"+health.Text+"\r\n"+diagnosticError+"\r\n";
@@ -233,6 +233,104 @@ class PanelApp:Form {
  void Restore(){
   Show();WindowState=FormWindowState.Normal;Activate();
  }
+ const string VersionLabel="2.1";
+ Button white;
+ bool overridePending,manual,bridgeFault,portFault,delayed,hadSignal,connectionFailed;
+ string adapterId="";
+ DateTime nextNetwork,nextPair;
+ int failures;
+ Icon[] badges;
+ int badge=-1;
+ [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+ static extern uint SetThreadExecutionState(uint flags);
+ [System.Runtime.InteropServices.DllImport("user32.dll")]
+ static extern bool DestroyIcon(IntPtr handle);
+ static bool WindowsOS {get{return Environment.OSVersion.Platform==PlatformID.Win32NT;}}
+ void SetLive(bool value){
+  if(isLive==value)return;
+  isLive=value;
+  if(WindowsOS && SetThreadExecutionState(value?0x80000001u:0x80000000u)==0)Log("Sleep request failed");
+ }
+ Icon Badge(Color color){
+  using(var bmp=new Bitmap(32,32))using(var g=Graphics.FromImage(bmp)){
+   g.DrawIcon(Icon,new Rectangle(0,0,32,32));
+   g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+   g.FillEllipse(Brushes.White,13,13,19,19);
+   using(var brush=new SolidBrush(color))g.FillEllipse(brush,15,15,15,15);
+   var ptr=bmp.GetHicon();
+   try{return (Icon)Icon.FromHandle(ptr).Clone();}finally{DestroyIcon(ptr);}
+  }
+ }
+ void Indicate(){
+  if(tray==null)return;
+  int state=portFault||bridgeFault||connectionFailed||(hadSignal&&!Fresh())?2:isLive?1:0;
+  if(state!=badge&&badges!=null){tray.Icon=badges[state];badge=state;}
+  string t="HouseHue | "+(isLive?"LIVE":manual?"Manual white":"Preview")+" | "+(state==2?"Check status":Fresh()?"Signal OK":"Waiting");
+  if(tray.Text!=t)tray.Text=t;
+ }
+ static readonly string WhiteCommand=Bridge.Json(new {on=new {on=true},dimming=new {brightness=100},color_temperature=new {mirek=333},dynamics=new {duration=0}});
+ async void FullWhite(){
+  if(overridePending||busy||group.SelectedIndex<0||hue==null)return;
+  SetLive(false);manual=true;overridePending=true;RefreshButtons();
+  string dest=Bridge.Root+"grouped_light/"+groups[group.Text];
+  Log("Full white requested");detail.Text="Sending full white. Console control paused.";
+  try{
+   while(sending)await Task.Delay(30);
+   if(IsDisposed)return;
+   await Task.Run(()=>hue.Call(dest,WhiteCommand));
+   Log("Full white acknowledged");detail.Text="Full white acknowledged. Check the room. Start live control to return to MA3.";
+   connectionFailed=false;InvalidateHealth();
+  }catch(Exception ex){
+   manual=false;connectionFailed=true;Log("Override failed "+Reason(ex));
+   detail.Text="Full white unconfirmed. Check the room and use independent controls.";
+   InvalidateHealth();
+  }finally{overridePending=false;RefreshButtons();}
+ }
+ static Dictionary<string,string> Addresses(){
+  var map=new Dictionary<string,string>();
+  foreach(var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()){
+   if(nic.OperationalStatus!=System.Net.NetworkInformation.OperationalStatus.Up)continue;
+   foreach(var a in nic.GetIPProperties().UnicastAddresses){
+    if(a.Address.AddressFamily!=AddressFamily.InterNetwork)continue;
+    string ip=a.Address.ToString();
+    if(!ip.StartsWith("169.254."))map[ip]=nic.Id;
+   }
+  }
+  return map;
+ }
+ static string Replacement(Dictionary<string,string> ips,string old,string id){
+  if(ips.ContainsKey(old)||String.IsNullOrEmpty(id))return old;
+  var choices=ips.Where(kv=>kv.Value==id).Select(kv=>kv.Key).ToArray();
+  return choices.Length==1?choices[0]:old;
+ }
+ void Network(){
+  if(demoMode||settings.Visible||busy||sending||overridePending||DateTime.UtcNow<nextNetwork)return;
+  nextNetwork=DateTime.UtcNow.AddSeconds(10);
+  try{
+   var ips=Addresses();
+   string changed=Replacement(ips,activeLocal,adapterId);
+   if(changed!=activeLocal){
+    SetLive(false);
+    local.Text=changed;if(activeLocal==activeSender)sender.Text=changed;
+    Log("Adapter IP changed");Listen();
+    if(rx!=null)Save();
+    detail.Text="PC address changed. Update the MA3 unicast destination to "+activeLocal+" and verify Preview.";
+   }else if(rx==null||(!Fresh()&&ips.ContainsKey(activeLocal)&&hadSignal&&!manual)){
+    SetLive(false);Listen();hadSignal=false;portFault=true;
+   }
+  }catch{Log("Adapter check failed");}
+  if(!isLive&&hue!=null&&bridge.Text.Trim()==hue.ip&&DateTime.UtcNow>=nextPair&&
+    (groups==null||connectionFailed))Connect();
+ }
+ static void Crash(Exception ex){
+  try{
+   string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Hayden Productions");
+   Directory.CreateDirectory(dir);
+   var frames=new System.Diagnostics.StackTrace(ex,false).GetFrames();
+   string methods=frames==null?"":String.Join(" > ",frames.Take(8).Select(f=>f.GetMethod().Name));
+   File.AppendAllText(Path.Combine(dir,"HouseHue.log"),DateTime.UtcNow.ToString("o")+" Crash "+Reason(ex)+" "+methods+Environment.NewLine);
+  }catch{}
+ }
  void Desktop(bool startup){
   health=L("Bridge not connected",30,528,630,30,10,true);
   Add(new Panel{BackColor=Color.Gainsboro},30,565,630,1);
@@ -241,7 +339,7 @@ class PanelApp:Form {
   export.Click+=(s,e)=>Export();
   var hide=B("Hide to tray",258,580,170,blue);
   if(demoMode)return;
-  Log("Launch 2.0 startup="+startup);
+  Log("Launch 2.1 startup="+startup);
   string command="\""+Application.ExecutablePath+"\" --startup";
   try{
    using(var k=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunPath))launch.Checked=k!=null&&(string)k.GetValue("HouseHue")==command;
@@ -259,15 +357,16 @@ class PanelApp:Form {
   menu.Items.Add("Save diagnostics",null,(s,e)=>{Restore();Export();});
   menu.Items.Add("Exit HouseHue",null,(s,e)=>{quitting=true;Close();});
   tray=new NotifyIcon{Icon=Icon,Text="HouseHue | Preview",ContextMenuStrip=menu,Visible=true};
+  if(WindowsOS)try{badges=new[]{Badge(Color.Orange),Badge(Color.LimeGreen),Badge(Color.Red)};}catch{Log("Tray color unavailable");}
   tray.DoubleClick+=(s,e)=>Restore();
   hide.Click+=(s,e)=>Hide();
   Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};
   FormClosing+=(s,e)=>{
    if(e.CloseReason!=CloseReason.UserClosing)return;
    if(!quitting){e.Cancel=true;Hide();return;}
-   if((isLive||sending)&&MessageBox.Show("Exit and stop live control? The last look will remain.","HouseHue",MessageBoxButtons.YesNo)!=DialogResult.Yes){e.Cancel=true;quitting=false;}
+   if((isLive||sending||overridePending)&&MessageBox.Show("Exit and stop live control? The last look will remain.","HouseHue",MessageBoxButtons.YesNo)!=DialogResult.Yes){e.Cancel=true;quitting=false;}
   };
-  FormClosed+=(s,e)=>{Log("Exit");tray.Visible=false;tray.Dispose();menu.Dispose();};
+  FormClosed+=(s,e)=>{SetLive(false);Log("Exit");tray.Visible=false;tray.Dispose();if(badges!=null)foreach(var b in badges)b.Dispose();menu.Dispose();};
   if(startup)Shown+=(s,e)=>Hide();
  }
  void HealthText(string message){
@@ -275,16 +374,17 @@ class PanelApp:Form {
   health.Text=message;
   health.ForeColor=message.Contains("unavailable")||message.Contains("failed")||message.Contains("missing")||
     (message.Contains("offline")&&!message.Contains("•   0 offline"))?Color.Firebrick:ink;
+  bridgeFault=health.ForeColor==Color.Firebrick;
  }
  async void MonitorBridge(){
-  if(checking||busy||sending||hue==null||hue.ip!=bridge.Text.Trim()||DateTime.UtcNow<nextHealth)return;
+  if(checking||busy||sending||overridePending||hue==null||hue.ip!=bridge.Text.Trim()||DateTime.UtcNow<nextHealth)return;
   int version=generation;var h=hue;string id=group.SelectedIndex<0?"":savedGroup;
   checking=true;nextHealth=DateTime.UtcNow.AddSeconds(30);
   try{
    string value=await Task.Run(()=>Bridge.Health(h.Call("/clip/v2/resource"),id));
-   if(!IsDisposed&&generation==version)HealthText(value);
+   if(!IsDisposed&&generation==version){HealthText(value);if(group.SelectedIndex>=0)connectionFailed=false;}
   }catch(Exception ex){
-   if(!IsDisposed&&generation==version){HealthText("Bridge health unavailable   /   "+Reason(ex));Log("Health check failed "+Reason(ex));}
+   if(!IsDisposed&&generation==version){HealthText("Bridge health unavailable   /   "+Reason(ex));Log("Health check failed "+Reason(ex));if(!isLive)connectionFailed=true;}
   }finally{checking=false;}
  }
  void InvalidateHealth(){generation++;nextHealth=DateTime.MinValue;HealthText(hue==null||bridge.Text.Trim()!=hue.ip?"Bridge not connected":"Checking bridge…");}
@@ -296,6 +396,7 @@ class PanelApp:Form {
   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
   Add(new PictureBox{Image=Image.FromStream(Assembly.GetExecutingAssembly().GetManifestResourceStream("D.png")),SizeMode=PictureBoxSizeMode.Zoom},24,20,70,70);
   L("HouseHue",106,16,300,46,23,true);L("H A Y D E N   P R O D U C T I O N S",109,61,320,23,9);
+  L("v"+VersionLabel,356,29,95,36,10);
   options=B("Console settings",485,34,175,ink);
   Add(new Panel{BackColor=Color.Gainsboro},30,103,630,1);
   L("1    Connect the Hue Bridge",30,115,550,34,13,true);
@@ -306,8 +407,10 @@ class PanelApp:Form {
   group=Add(new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},30,296,630,30);
   status=L("Starting preview…",30,348,630,32,12,true);
   meter=L("",30,381,630,30);
-  live=B("Start live control",30,426,370,Color.FromArgb(0,125,83));
-  stop=B("Stop live control",414,426,246,Color.FromArgb(173,37,56));
+  live=B("Start live control",30,426,220,Color.FromArgb(0,125,83));
+  stop=B("Stop live control",262,426,190,Color.FromArgb(173,37,56));
+  white=B("Full white",464,426,196,Color.FromArgb(151,86,12));
+  white.Click+=(s,e)=>FullWhite();
   detail=L("Preview only. The lights will stay as they are until you start live control.",30,471,630,54,10);
   settings=Add(new Panel{BackColor=Color.White,Visible=false},0,105,690,465);
   Desktop(startup);
@@ -345,6 +448,7 @@ class PanelApp:Form {
    var v=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser)).Split('|');
    if(v[0]!=""){hue=new Bridge{ip=v[0],key=v[1],pin=v[2]};bridge.Text=hue.ip;}
    if(v.Length>=8){
+    if(v.Length>=10)adapterId=v[9];
     savedGroup=v[3];if(v[4]!=""){local.Text=v[4];sender.Text=v[5];}
     protocol.SelectedIndex=v.Length>8&&v[8]=="sACN"?0:1;
     uni.Value=int.Parse(v[6]);addr.Value=int.Parse(v[7]);
@@ -353,24 +457,26 @@ class PanelApp:Form {
   options.Click+=(s,e)=>{settings.Visible=!settings.Visible;options.Text=settings.Visible?"Cancel":"Console settings";if(settings.Visible){protocol.SelectedIndex=activeSacn?0:1;local.Text=activeLocal;sender.Text=activeSender;uni.Value=activeU;addr.Value=activeA;}};
   apply.Click+=(s,e)=>{
    try{IP(local.Text);IP(sender.Text);}catch(Exception ex){MessageBox.Show(ex.Message);return;}
-   settings.Hide();options.Text="Console settings";Listen();if(rx!=null)Save();
+   settings.Hide();options.Text="Console settings";adapterId="";Listen();if(rx!=null)Save();
   };
   reset.Click+=(s,e)=>{
    if(MessageBox.Show("Forget the saved bridge on this PC?","HouseHue",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
-   hue=null;savedGroup="";bridge.Clear();Save();settings.Hide();options.Text="Console settings";help.Text="Find your bridge and press its link button to pair again.";
+   hue=null;connectionFailed=false;groups=null;savedGroup="";bridge.Clear();Save();settings.Hide();options.Text="Console settings";help.Text="Find your bridge and press its link button to pair again.";
   };
-  bridge.TextChanged+=(s,e)=>{InvalidateHealth();group.Items.Clear();RefreshButtons();};
-  group.SelectedIndexChanged+=(s,e)=>{InvalidateHealth();if(group.SelectedIndex>=0){savedGroup=groups[group.Text];Save();}RefreshButtons();};
+  bridge.TextChanged+=(s,e)=>{manual=false;connectionFailed=false;InvalidateHealth();group.Items.Clear();RefreshButtons();};
+  group.SelectedIndexChanged+=(s,e)=>{manual=false;InvalidateHealth();if(group.SelectedIndex>=0){savedGroup=groups[group.Text];Save();}RefreshButtons();};
   find.Click+=(s,e)=>FindBridge();pair.Click+=(s,e)=>Connect();
   live.Click+=(s,e)=>{
    if(!Fresh()||rx.current==null)return;
    string warning=rx.current[0]==0||rx.current[6]>=128?"The current cue turns these lights OFF.":"The current cue will change these lights.";
    if(MessageBox.Show(group.Text+"\n"+warning+"\nStart live control?","HouseHue",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes||!Fresh())return;
-   route=Bridge.Root+"grouped_light/"+groups[group.Text];rx.last=null;retry=DateTime.MinValue;isLive=true;Log("Live started");RefreshButtons();
+   route=Bridge.Root+"grouped_light/"+groups[group.Text];rx.last=null;retry=DateTime.MinValue;manual=false;hadSignal=true;SetLive(true);Log("Live started");RefreshButtons();
   };
-  stop.Click+=(s,e)=>{Log("Operator stopped live");isLive=false;detail.Text="Live control stopped. The last command may finish. Use Hue for manual control.";RefreshButtons();};
+  stop.Click+=(s,e)=>{Log("Operator stopped live");SetLive(false);detail.Text="Live control stopped. The last command may finish. Use Hue for manual control.";RefreshButtons();};
   FormClosed+=(s,e)=>{if(rx!=null)rx.udp.Close();};
-  Shown+=(s,e)=>{Listen();if(hue!=null)Connect();};
+  delayed=startup;
+  if(delayed)status.Text="Waiting 10 seconds for Windows networking…";
+  Shown+=async (s,e)=>{if(delayed)await Task.Delay(10000);if(IsDisposed)return;delayed=false;Listen();if(hue!=null)Connect();};
   var timer=new Timer{Interval=40};timer.Tick+=(s,e)=>Tick();timer.Start();RefreshButtons();
  }
  string activeLocal,activeSender;
@@ -378,30 +484,38 @@ class PanelApp:Form {
  void Save(){
   if(demoMode)return;
   try{
-   string data=String.Join("|",hue==null?"":hue.ip,hue==null?"":hue.key,hue==null?"":hue.pin,savedGroup,activeLocal,activeSender,activeU.ToString(),activeA.ToString(),ProtocolName);
+   string data=String.Join("|",hue==null?"":hue.ip,hue==null?"":hue.key,hue==null?"":hue.pin,savedGroup,activeLocal,activeSender,activeU.ToString(),activeA.ToString(),ProtocolName,adapterId);
    Directory.CreateDirectory(Path.GetDirectoryName(path));
-   File.WriteAllBytes(path,ProtectedData.Protect(Encoding.UTF8.GetBytes(data),null,DataProtectionScope.CurrentUser));
+   File.WriteAllBytes(path+".tmp",ProtectedData.Protect(Encoding.UTF8.GetBytes(data),null,DataProtectionScope.CurrentUser));
+   if(File.Exists(path))File.Replace(path+".tmp",path,null);else File.Move(path+".tmp",path);
   }catch{Log("Settings save failed");help.Text="Could not save settings. You may need to pair again next time.";}
  }
  void Listen(){
   if(rx!=null)rx.udp.Close();rx=null;
   activeLocal=local.Text;activeSender=sender.Text;activeU=(int)uni.Value;activeA=(int)addr.Value;activeSacn=protocol.SelectedIndex==0;
+  portFault=true;
+  try{var ips=Addresses();if(ips.ContainsKey(activeLocal))adapterId=ips[activeLocal];}catch{}
   Log("Listen "+ProtocolName+" universe="+activeU+" address="+activeA+" samePC="+(activeLocal==activeSender));
-  try{rx=new Receiver(IP(activeLocal),IP(activeSender),activeU,activeA,activeSacn?5568:6454,activeSacn);detail.Text="Preview only. Select a group and check the incoming cue before starting.";}
+  int port=activeSacn?5568:6454;
+  bool shared=false;
+  try{shared=System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(x=>x.Port==port&&(x.Address.Equals(IPAddress.Any)||x.Address.ToString()==activeLocal));}catch{}
+  try{
+   rx=new Receiver(IP(activeLocal),IP(activeSender),activeU,activeA,port,activeSacn);portFault=false;
+   detail.Text=shared?"Another app is using UDP "+port+". Verify the signal or change protocol on both ends.":"Preview only. Select a group and check the incoming cue before starting.";
+   if(shared)Log("Port already in use "+port);
+  }
   catch(SocketException ex){Log("Input error "+Reason(ex));status.Text="Cannot start "+ProtocolName+" input";detail.Text=ex.SocketErrorCode==SocketError.AddressNotAvailable?"Choose the current PC address in Console settings.":"Check the PC address and port "+(activeSacn?5568:6454)+". Close duplicate copies, or change protocol on both ends.";}
   catch(Exception ex){Log("Input error "+Reason(ex));status.Text="Cannot receive MA3. Open Console settings.";detail.Text=ex.Message;}
   RefreshButtons();
  }
  bool Fresh(){return rx!=null && (DateTime.UtcNow-rx.seen).TotalSeconds<5;}
  void RefreshButtons(){
-  bool idle=!busy&&!isLive&&!sending;
+  bool idle=!delayed&&!busy&&!isLive&&!sending&&!overridePending;
+  white.Enabled=!delayed&&!busy&&!overridePending&&group.SelectedIndex>=0;
   options.Enabled=bridge.Enabled=group.Enabled=pair.Enabled=find.Enabled=idle;
   live.Enabled=idle&&group.SelectedIndex>=0&&Fresh();stop.Enabled=isLive;
  }
- async void FindBridge(){
-  busy=true;RefreshButtons();help.Text="Looking for Hue bridges…";
-  try{
-   var ips=await Task.Run(()=>{
+ static string[] Discover(){
     var req=(HttpWebRequest)WebRequest.Create("https://discovery.meethue.com/");req.Timeout=req.ReadWriteTimeout=5000;
     using(var res=req.GetResponse())using(var input=new StreamReader(res.GetResponseStream())){
      var list=new JavaScriptSerializer().DeserializeObject(input.ReadToEnd()) as object[];
@@ -409,6 +523,21 @@ class PanelApp:Form {
       var b=x.GetAddressBytes();return b[0]==10||b[0]==192&&b[1]==168||b[0]==172&&b[1]>=16&&b[1]<=31;
      }).Select(x=>x.ToString()).Distinct().ToArray();
     }
+ }
+ // Reuse the saved TLS pin on every recovery candidate. Never register a new bridge here.
+ static Bridge Recover(Bridge known){
+  if(string.IsNullOrEmpty(known.pin)||string.IsNullOrEmpty(known.key))return null;
+  foreach(string candidate in Discover().Where(x=>x!=known.ip).Take(3)){
+   var h=new Bridge{ip=candidate,key=known.key,pin=known.pin};
+   try{h.Call(Bridge.Root+"bridge");return h;}catch(WebException){}
+  }
+  return null;
+ }
+ async void FindBridge(){
+  busy=true;RefreshButtons();help.Text="Looking for Hue bridges…";
+  try{
+   var ips=await Task.Run(()=>{
+    return Discover();
    });
    if(ips.Length==1){bridge.Text=ips[0];help.Text="Bridge found. Press its round link button, then click Connect.";}
    else if(ips.Length>1)help.Text="Multiple bridges. Type the address from the Hue app. Found "+String.Join(", ",ips);
@@ -425,33 +554,44 @@ class PanelApp:Form {
   try{
    string ip=IP(bridge.Text).ToString();
    var h=hue!=null&&hue.ip==ip?hue:new Bridge{ip=ip};
-   groups=await Task.Run(()=>{if(h.key==null)h.Pair();return h.Groups();});
-   hue=h;Log("Bridge connected, groups="+groups.Count);help.Text="Connected. Choose your room or zone below.";
+   try{groups=await Task.Run(()=>{if(h.key==null)h.Pair();return h.Groups();});}
+   catch(WebException){
+    if(failures<1||h!=hue)throw;
+    var moved=await Task.Run(()=>Recover(h));
+    if(moved==null)throw;
+    h=moved;
+    groups=await Task.Run(()=>h.Groups());
+    bridge.Text=h.ip;Log("Verified saved bridge at new address");
+   }
+   failures=0;connectionFailed=false;hue=h;Log("Bridge connected, groups="+groups.Count);help.Text="Connected. Choose your room or zone below.";
    foreach(string name in groups.Keys)group.Items.Add(name);
    foreach(var entry in groups)if(entry.Value==savedGroup){group.SelectedItem=entry.Key;help.Text="Connected. Your saved group is selected.";break;}
    Save();
-  }catch(Exception ex){HealthText("Bridge connection failed");Log("Connect error "+Reason(ex));help.Text="Could not connect. "+ex.Message;}
+  }catch(Exception ex){connectionFailed=true;nextPair=DateTime.UtcNow.AddSeconds(Math.Min(60,10*(++failures)));HealthText("Bridge connection failed");Log("Connect error "+Reason(ex));help.Text="Could not connect. "+ex.Message;}
   finally{busy=false;RefreshButtons();}
  }
  async void Tick(){
-  MonitorBridge();
-  if(tray!=null){string t="HouseHue | "+(isLive?"LIVE":"Preview")+" | "+(Fresh()?"Signal OK":"No signal");if(tray.Text!=t)tray.Text=t;}
+  if(delayed)return;
+  Network();MonitorBridge();Indicate();
+
   var r=rx;if(r==null)return;
-  try{r.Poll();if(signal!=Fresh()){signal=Fresh();Log("DMX signal="+signal+" frames="+r.frames);}}catch(Exception ex){Log("Receive error "+Reason(ex));isLive=false;r.udp.Close();rx=null;status.Text="Check console settings";detail.Text=ex.Message;RefreshButtons();return;}
-  if((r.ended||!Fresh())&&isLive){Log("Signal loss stopped live");isLive=false;detail.Text="Signal lost. Last look held. When MA3 returns, start live control again.";}
+  try{r.Poll();if(signal!=Fresh()){signal=Fresh();if(signal){hadSignal=true;portFault=false;}Log("DMX signal="+signal+" frames="+r.frames);}}catch(Exception ex){Log("Receive error "+Reason(ex));SetLive(false);portFault=true;r.udp.Close();rx=null;status.Text="Check console settings";detail.Text=ex.Message;RefreshButtons();return;}
+  if((r.ended||!Fresh())&&isLive){Log("Signal loss stopped live");SetLive(false);detail.Text="Signal lost. Last look held. When MA3 returns, start live control again.";}
   r.ended=false;RefreshButtons();
-  if(!Fresh()){status.Text="Preview   /   Waiting for MA3";meter.Text= "Send "+ProtocolName+" to "+activeLocal+"   •   Universe "+activeU+"   •   Address "+activeA;return;}
-  status.Text=(isLive?"LIVE":"Preview")+ "   /   "+ProtocolName+" connected   /   "+(r.current[6]>=128?"Blackout":r.current[0]==0?"Lights off":"Dimmer "+Math.Round(r.current[0]*100/255.0)+"%");
+  if(!Fresh()){status.Text=manual?"Manual white   /   MA3 paused":"Preview   /   Waiting for MA3";meter.Text= "Send "+ProtocolName+" to "+activeLocal+"   •   Universe "+activeU+"   •   Address "+activeA;return;}
+  status.Text=manual?"Manual white   /   MA3 paused":(isLive?"LIVE":"Preview")+ "   /   "+ProtocolName+" connected   /   "+(r.current[6]>=128?"Blackout":r.current[0]==0?"Lights off":"Dimmer "+Math.Round(r.current[0]*100/255.0)+"%");
   meter.Text="Red "+r.current[1]+"     Green "+r.current[2]+"     Blue "+r.current[3]+"     White "+r.current[4]+"     Fade "+(r.current[5]/10.0)+" s";
   if(!isLive||sending||!r.Due()||DateTime.UtcNow<retry)return;
   string body=r.target;Log("Send DMX "+String.Join(",",r.current));sending=true;r.next=DateTime.UtcNow.AddSeconds(1);
   try{await Task.Run(()=>hue.Call(route,body));r.last=body;Log("Bridge acknowledged");if(isLive)detail.Text="Bridge acknowledged   /   "+DateTime.Now.ToLongTimeString();}
-  catch(Exception ex){Log("Send failed "+Reason(ex));InvalidateHealth();r.last=null;isLive=false;detail.Text="Live control stopped. Check the bridge. "+ex.Message;}
+  catch(Exception ex){Log("Send failed "+Reason(ex));if(overridePending)return;connectionFailed=true;InvalidateHealth();r.last=null;SetLive(false);detail.Text="Live stopped. Check the bridge. Verify Preview before restarting. "+Reason(ex);}
   finally{sending=false;RefreshButtons();}
  }
  [STAThread] static int Main(string[] args){
   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
   if(args.Contains("--test"))return Tests();
+  AppDomain.CurrentDomain.UnhandledException+=(s,e)=>Crash(e.ExceptionObject as Exception);
+  Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
   Application.EnableVisualStyles();
   bool demo=args.Contains("--ui-test");
   bool first;
@@ -466,6 +606,11 @@ class PanelApp:Form {
   Application.Run(form);watch.Dispose();return Environment.ExitCode;}
  }
  static int Tests(){
+  var ipMap=new Dictionary<string,string>{{"192.168.1.20","A"},{"10.0.0.2","B"}};
+  if(Replacement(ipMap,"192.168.1.10","A")!="192.168.1.20")return 12;
+  ipMap.Add("192.168.1.21","A");
+  if(Replacement(ipMap,"192.168.1.10","A")!="192.168.1.10")return 13;
+  if(!WhiteCommand.Contains("333")||!WhiteCommand.Contains("100"))return 14;
   var sample=new object[]{
    new {id="group",type="grouped_light",owner=new {rid="zone"}},
    new {id="zone",type="zone",children=new[]{new {rid="l1"},new {rid="d2"},new {rid="d3"}}},
