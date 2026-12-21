@@ -145,7 +145,7 @@ final class Pin:NSObject,URLSessionTaskDelegate,@unchecked Sendable {
     func urlSession(_ session:URLSession, didReceive challenge:URLAuthenticationChallenge,completionHandler:@escaping (URLSession.AuthChallengeDisposition,URLCredential?)->Void){
         guard challenge.protectionSpace.authenticationMethod==NSURLAuthenticationMethodServerTrust,
               let trust=challenge.protectionSpace.serverTrust,let cert=(SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first else {completionHandler(.cancelAuthenticationChallenge,nil);return}
-        let actual=Data(SHA256.fingerprint(data:SecCertificateCopyData(cert) as Data)).base64EncodedString()
+        let actual=Data(SHA256.hash(data:SecCertificateCopyData(cert) as Data)).base64EncodedString()
         guard fingerprint==nil || fingerprint==actual else{completionHandler(.cancelAuthenticationChallenge,nil);return}
         fingerprint=actual;completionHandler(.useCredential,URLCredential(trust:trust))
     }
