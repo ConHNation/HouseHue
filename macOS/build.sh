@@ -23,3 +23,7 @@ codesign --verify --strict "$app"
 lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/HouseHue"
 "$app/Contents/MacOS/HouseHue" --test
 ditto -c -k --keepParent "$app" build/HouseHue-macOS.zip
+mkdir -p build/extracted
+ditto -x -k build/HouseHue-macOS.zip build/extracted
+codesign --verify --strict build/extracted/HouseHue.app
+build/extracted/HouseHue.app/Contents/MacOS/HouseHue --ui-test
