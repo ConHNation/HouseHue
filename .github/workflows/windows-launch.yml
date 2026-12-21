@@ -1,0 +1,33 @@
+name: Windows launch check
+on:
+  push:
+    paths:
+      - 'Windows/HouseHue.exe'
+      - '.github/workflows/windows-launch.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify GUI startup and self-test
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path Windows/HouseHue.exe).Path
+          $proc = Start-Process $exe -PassThru
+          try {
+            Start-Sleep 6
+            $proc.Refresh()
+            $proc | Format-List MainWindowTitle,Responding,HasExited
+            if ($proc.HasExited -or !$proc.Responding -or $proc.MainWindowTitle -notlike 'HouseHue*Hayden Productions*') {
+              Get-Content "$env:LOCALAPPDATA/Hayden Productions/HouseHue.log" -ErrorAction SilentlyContinue
+              Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='.NET Runtime'} -MaxEvents 3 -ErrorAction SilentlyContinue | Format-List Message
+              throw 'HouseHue failed to open its main window'
+            }
+          } finally { if (!$proc.HasExited) { $proc.Kill(); $proc.WaitForExit() } }
+          $test = Start-Process $exe -ArgumentList '--test' -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "Test failed $($test.ExitCode)" }
