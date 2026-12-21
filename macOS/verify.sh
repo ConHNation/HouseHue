@@ -9,5 +9,9 @@ openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=localhost -days 1 -keyout bu
 python3 Mock.py &
 pid=$!
 trap 'kill "$pid" || true; rm -f build/key.pem build/test.pem' EXIT
-sleep 1
+for i in {1..15}; do
+  if curl -ksSf -X POST -d "{}" https://127.0.0.1:18443/api >/dev/null; then break; fi
+  sleep 1
+done
+curl -ksSf -X POST -d "{}" https://127.0.0.1:18443/api >/dev/null
 build/bridge-test

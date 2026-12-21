@@ -162,7 +162,7 @@ enum Hue {
         let pin=Pin(pair?.pin)
         let session=URLSession(configuration:.ephemeral,delegate:pin,delegateQueue:nil)
         defer{session.invalidateAndCancel()}
-        var req=URLRequest(url:url,timeoutInterval:5)
+        var req=URLRequest(url:url,timeoutInterval:pair == nil ? 20 : 5)
         if let pair { req.setValue(pair.key,forHTTPHeaderField:"hue-application-key") }
         if let body {
             req.httpMethod=pair==nil ? "POST":"PUT"

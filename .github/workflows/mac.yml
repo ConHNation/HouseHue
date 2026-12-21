@@ -14,6 +14,7 @@ jobs:
           persist-credentials: false
       - run: bash macOS/verify.sh
       - run: bash macOS/build.sh
+        if: always()
       - name: Compute checksum
         working-directory: macOS/build
         run: shasum -a 256 HouseHue-macOS.zip | tee SHA256.txt

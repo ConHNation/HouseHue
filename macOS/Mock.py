@@ -10,6 +10,7 @@ class Bridge(http.server.BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(data).encode())
 
     def do_POST(self):
+        self.rfile.read(int(self.headers['Content-Length']))
         assert self.path == '/api'
         self.answer([{'success': {'username': 'test-key'}}])
 
@@ -35,7 +36,7 @@ class Bridge(http.server.BaseHTTPRequestHandler):
             assert body['dynamics']['duration']==0
         self.answer({'data':[{'rid':'test-group'}],'errors':[]})
 
-server=http.server.HTTPServer(('127.0.0.1',18443),Bridge)
+server=http.server.ThreadingHTTPServer(('127.0.0.1',18443),Bridge)
 ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 ctx.load_cert_chain('build/test.pem','build/key.pem')
 server.socket=ctx.wrap_socket(server.socket,server_side=True)
