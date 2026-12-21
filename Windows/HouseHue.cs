@@ -15,7 +15,7 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 [assembly:AssemblyCompany("Hayden Productions")]
 [assembly:AssemblyProduct("HouseHue")]
 [assembly:AssemblyTitle("HouseHue • Hayden Productions")]
-[assembly:AssemblyVersion("2.1.0.0")]
+[assembly:AssemblyVersion("2.1.1.0")]
 
 class Bridge {
  public string ip,key,pin;
@@ -211,7 +211,7 @@ class PanelApp:Form {
   }catch{diagnosticError="History unavailable. Check local storage.";}
  }
  string Snapshot(){
-  return "HouseHue 2.1   "+Environment.OSVersion+"   CLR "+Environment.Version+
+  return "HouseHue 2.1.1   "+Environment.OSVersion+"   CLR "+Environment.Version+
    "\r\n"+ProtocolName+" universe="+activeU+" address="+activeA+
    " samePC="+(activeLocal==activeSender)+" frames="+(rx==null?0:rx.frames)+
    " fresh="+Fresh()+" live="+isLive+" startup="+launch.Checked+"\r\n"+health.Text+"\r\n"+diagnosticError+"\r\n";
@@ -231,9 +231,9 @@ class PanelApp:Form {
   }
  }
  void Restore(){
-  Show();WindowState=FormWindowState.Normal;Activate();
+  Show();WindowState=FormWindowState.Normal;if(!Screen.AllScreens.Any(d=>d.WorkingArea.IntersectsWith(Bounds)))CenterToScreen();BringToFront();Activate();
  }
- const string VersionLabel="2.1";
+ const string VersionLabel="2.1.1";
  Button white;
  bool overridePending,manual,bridgeFault,portFault,delayed,hadSignal,connectionFailed;
  string adapterId="";
@@ -339,7 +339,7 @@ class PanelApp:Form {
   export.Click+=(s,e)=>Export();
   var hide=B("Hide to tray",258,580,170,blue);
   if(demoMode)return;
-  Log("Launch 2.1 startup="+startup);
+  Log("Launch 2.1.1 startup="+startup);
   string command="\""+Application.ExecutablePath+"\" --startup";
   try{
    using(var k=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunPath))launch.Checked=k!=null&&(string)k.GetValue("HouseHue")==command;
@@ -445,7 +445,7 @@ class PanelApp:Form {
   foreach(Control c in labels)settings.Controls.Add(c);
   settings.Controls.AddRange(new Control[]{local,sender,uni,addr,apply,reset,protocol,ips,same,tip});settings.BringToFront();
   if(!demo && File.Exists(path))try{
-   var v=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser)).Split('|');
+   var v=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser)).Split(new char[]{'|'});
    if(v[0]!=""){hue=new Bridge{ip=v[0],key=v[1],pin=v[2]};bridge.Text=hue.ip;}
    if(v.Length>=8){
     if(v.Length>=10)adapterId=v[9];
@@ -546,7 +546,7 @@ class PanelApp:Form {
   finally{busy=false;RefreshButtons();}
  }
  static IPAddress IP(string s){
-  IPAddress ip;if(!IPAddress.TryParse(s.Trim(),out ip)||ip.AddressFamily!=AddressFamily.InterNetwork||s.Split('.').Length!=4)throw new Exception("Enter a valid IPv4 address.");
+  IPAddress ip;if(!IPAddress.TryParse(s.Trim(),out ip)||ip.AddressFamily!=AddressFamily.InterNetwork||s.Split(new char[]{'.'}).Length!=4)throw new Exception("Enter a valid IPv4 address.");
   return ip;
  }
  async void Connect(){
@@ -587,7 +587,27 @@ class PanelApp:Form {
   catch(Exception ex){Log("Send failed "+Reason(ex));if(overridePending)return;connectionFailed=true;InvalidateHealth();r.last=null;SetLive(false);detail.Text="Live stopped. Check the bridge. Verify Preview before restarting. "+Reason(ex);}
   finally{sending=false;RefreshButtons();}
  }
+ static string phase="starting .NET";
+ static void TraceStartup(string stage){
+  phase=stage;
+  try{
+   var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Hayden Productions");
+   Directory.CreateDirectory(dir);
+   File.AppendAllText(Path.Combine(dir,"HouseHue.log"),DateTime.UtcNow.ToString("o")+" v2.1.1 "+stage+Environment.NewLine);
+  }catch{}
+ }
  [STAThread] static int Main(string[] args){
+  try{
+   TraceStartup("Starting");
+   return Run(args);
+  }catch(Exception ex){
+   Crash(ex);
+   MessageBox.Show("HouseHue could not start while "+phase+".\n"+Reason(ex)+"\n\nPlease send HouseHue.log from %LOCALAPPDATA%\\Hayden Productions.","HouseHue startup",MessageBoxButtons.OK,MessageBoxIcon.Error);
+   return 1;
+  }
+ }
+ static int Run(string[] args){
+
   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
   if(args.Contains("--test"))return Tests();
   AppDomain.CurrentDomain.UnhandledException+=(s,e)=>Crash(e.ExceptionObject as Exception);
@@ -597,8 +617,10 @@ class PanelApp:Form {
   bool first;
   using(var gate=new System.Threading.Mutex(false,@"Local\HaydenProductions.HouseHue"+(demo?".test":""),out first))
   using(var wake=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\HaydenProductions.HouseHue.Show"+(demo?".test":""))){
-  if(!first){if(!args.Contains("--startup"))wake.Set();return 0;}
+  if(!first){TraceStartup("existing instance detected");if(!args.Contains("--startup"))wake.Set();return 0;}
+  TraceStartup("creating the main window");
   var form=new PanelApp(demo,args.Contains("--startup"));
+  form.Shown+=(s,e)=>TraceStartup("window created");
   var watch=new Timer{Interval=250};watch.Tick+=(s,e)=>{if(wake.WaitOne(0))form.Restore();};watch.Start();
   if(demo)form.Shown+=(s,e)=>{
    var timer=new Timer{Interval=1800};timer.Tick+=(a,b)=>{timer.Stop();Environment.ExitCode=form.rx!=null&&form.rx.frames>0?0:1;form.Close();};timer.Start();

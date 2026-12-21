@@ -1,4 +1,6 @@
-# HouseHue 2.1 • Hayden Productions
+# HouseHue 2.1.1 • Hayden Productions
+
+**2.1.1 startup fix** — If 2.1 closed before showing a window, download the new executable. Exit any existing tray copy before replacing it. Keep your saved pairing. Startup errors are logged in %LOCALAPPDATA%\Hayden Productions\HouseHue.log.
 
 Control a Philips Hue room or zone from one seven-channel grandMA3 fixture.
 
@@ -6,7 +8,7 @@ Control a Philips Hue room or zone from one seven-channel grandMA3 fixture.
 
 Windows 10/11 with .NET Framework 4.8. Open the single file. No installer or Node.js required. This unsigned preview build may trigger a Windows warning. Follow your venue's software policy.
 
-### HouseHue 2.1 for Windows
+### HouseHue 2.1.1 for Windows
 
 - **Full white** sends the selected group to 100% at about 3000 K, with no programmed fade. It pauses MA3 immediately, waits for any current command and works without an incoming console signal. Verify the room visually. Check the cue, then click **Start live control** to return to MA3. This needs a working PC, bridge and compatible lights. Keep separate manual and emergency lighting controls available.
 - The tray badge is green for live, yellow for Preview or manual control, and red for detected faults. Red takes priority. Hover for the mode and open the app for details.
