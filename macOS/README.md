@@ -29,4 +29,4 @@ Save diagnostics exports a local text report with channel values, connection eve
 
 ## Build
 
-On a Mac with Xcode command-line tools, run `bash macOS/build.sh` from the repository root. The build runs packet and GUI checks before release. Real MA3 and Hue hardware must be tested at the venue.
+On a Mac with Xcode command-line tools, run `bash macOS/build.sh` from the repository root. The build runs packet and GUI checks before release. Run `bash macOS/verify.sh` to test TLS pairing, a simulated 45-light zone, a fade and blackout. Real MA3 and Hue hardware must be tested at the venue.

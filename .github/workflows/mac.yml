@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: bash macOS/verify.sh
       - run: bash macOS/build.sh
       - name: Compute checksum
         working-directory: macOS/build
