@@ -13,3 +13,31 @@ jobs:
         with:
           persist-credentials: false
       - run: bash macOS/build.sh
+      - name: Compute checksum
+        working-directory: macOS/build
+        run: shasum -a 256 HouseHue-macOS.zip | tee SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HouseHue-macOS
+          path: |
+            macOS/build/HouseHue-macOS.zip
+            macOS/build/SHA256.txt
+          retention-days: 7
+  release:
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release HouseHue for Mac 2.1.1')
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: HouseHue-macOS
+      - name: Publish tested Mac ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c SHA256.txt
+          gh release create mac-v2.1.1 HouseHue-macOS.zip SHA256.txt --target "$GITHUB_SHA" --title 'HouseHue for Mac 2.1.1' --notes 'Apple silicon and Intel. Requires macOS 13 or later. Ad hoc signed, not notarized. Extract and drag HouseHue.app into Applications. See macOS/README.md for setup.'
+          gh release view mac-v2.1.1 --json assets,url

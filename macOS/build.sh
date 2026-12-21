@@ -20,7 +20,7 @@ done
 lipo -create build/hue-arm64 build/hue-x86_64 -output "$app/Contents/MacOS/HouseHue"
 codesign --force -s - "$app"
 codesign --verify --strict "$app"
-lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/HouseHue"
+lipo "$app/Contents/MacOS/HouseHue" -verify_arch arm64 x86_64
 "$app/Contents/MacOS/HouseHue" --test
 ditto -c -k --keepParent "$app" build/HouseHue-macOS.zip
 mkdir -p build/extracted
