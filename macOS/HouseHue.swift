@@ -12,7 +12,7 @@ func tests(){
     p[112]=128;precondition(patch.parse(p)==nil)
     p[112]=64;precondition(patch.parse(p)==[])
     patch.sacn=false;patch.universe=0
-    let a=Array("Art-Net".utf8)+[0,0,80,0,14,0,0,0,0,0,8]+f+[0]
+    let a:[UInt8]=Array("Art-Net".utf8)+[0,0,80,0,14,0,0,0,0,0,8]+f+[0]
     precondition(patch.parse(a)==f)
     precondition((look(f)["dynamics"] as? [String:Int])?["duration"]==5000)
     precondition((look([255,0,0,0,0,0,128])["on"] as? [String:Bool])?["on"]==false)

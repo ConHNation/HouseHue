@@ -15,7 +15,7 @@ iconutil -c icns build/HouseHue.iconset -o "$app/Contents/Resources/HouseHue.icn
 cp Info.plist "$app/Contents/"
 cp ../LICENSE "$app/Contents/Resources/"
 for arch in arm64 x86_64; do
-  xcrun swiftc -swift-version 5 -target "$arch-apple-macos13.0" -parse-as-library -O Core.swift HouseHue.swift -o "build/hue-$arch"
+  xcrun swiftc -swift-version 5 -target "$arch-apple-macos13.0" -parse-as-library -O -whole-module-optimization Core.swift HouseHue.swift -o "build/hue-$arch"
 done
 lipo -create build/hue-arm64 build/hue-x86_64 -output "$app/Contents/MacOS/HouseHue"
 codesign --force -s - "$app"

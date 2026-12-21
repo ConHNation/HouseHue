@@ -140,14 +140,14 @@ struct Pairing:Codable {
     }
 }
 final class Pin:NSObject,URLSessionTaskDelegate,@unchecked Sendable {
-    var hash:String?
-    init(_ known:String?) {hash=known}
+    var fingerprint:String?
+    init(_ known:String?) {fingerprint=known}
     func urlSession(_ session:URLSession, didReceive challenge:URLAuthenticationChallenge,completionHandler:@escaping (URLSession.AuthChallengeDisposition,URLCredential?)->Void){
         guard challenge.protectionSpace.authenticationMethod==NSURLAuthenticationMethodServerTrust,
               let trust=challenge.protectionSpace.serverTrust,let cert=(SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first else {completionHandler(.cancelAuthenticationChallenge,nil);return}
-        let actual=Data(SHA256.hash(data:SecCertificateCopyData(cert) as Data)).base64EncodedString()
-        guard hash==nil || hash==actual else{completionHandler(.cancelAuthenticationChallenge,nil);return}
-        hash=actual;completionHandler(.useCredential,URLCredential(trust:trust))
+        let actual=Data(SHA256.fingerprint(data:SecCertificateCopyData(cert) as Data)).base64EncodedString()
+        guard fingerprint==nil || fingerprint==actual else{completionHandler(.cancelAuthenticationChallenge,nil);return}
+        fingerprint=actual;completionHandler(.useCredential,URLCredential(trust:trust))
     }
     func urlSession(_ session:URLSession,task:URLSessionTask,willPerformHTTPRedirection response:HTTPURLResponse,newRequest request:URLRequest,completionHandler:@escaping (URLRequest?)->Void){completionHandler(nil)}
 }
@@ -170,11 +170,11 @@ enum Hue {
             req.httpBody=try JSONSerialization.data(withJSONObject:body)
         }
         let (data,res)=try await session.data(for:req)
-        guard let http=res as? HTTPURLResponse,(200...299).contains(http.statusCode),let hash=pin.hash else {throw Problem("Bridge rejected request. Check pairing.")}
+        guard let http=res as? HTTPURLResponse,(200...299).contains(http.statusCode),let fingerprint=pin.fingerprint else {throw Problem("Bridge rejected request. Check pairing.")}
         let obj=try JSONSerialization.jsonObject(with:data)
-        if let list=obj as? [Object],pair==nil {return (list,hash)}
+        if let list=obj as? [Object],pair==nil {return (list,fingerprint)}
         guard let root=obj as? Object,let rows=root["data"] as? [Object],(root["errors"] as? [Object])?.isEmpty==true else{throw Problem("Hue rejected the command. Check the selected zone.")}
-        return (rows,hash)
+        return (rows,fingerprint)
     }
     static func link(_ ip:String) async throws -> Pairing {
         let (rows,pin)=try await request(ip,nil,"",["devicetype":"househue#mac"])
