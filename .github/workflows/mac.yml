@@ -1,0 +1,15 @@
+name: macOS build
+on:
+  push:
+    paths: ['macOS/**', '.github/workflows/mac.yml']
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash macOS/build.sh

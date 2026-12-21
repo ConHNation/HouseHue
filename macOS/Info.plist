@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>HouseHue</string>
+<key>CFBundleDisplayName</key><string>HouseHue</string>
+<key>CFBundleExecutable</key><string>HouseHue</string>
+<key>CFBundleIdentifier</key><string>com.haydenproductions.HouseHue</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>2.1.1</string>
+<key>CFBundleVersion</key><string>211</string>
+<key>CFBundleIconFile</key><string>HouseHue</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSMultipleInstancesProhibited</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>HouseHue receives lighting levels from your console and controls your selected Philips Hue group over the local network.</string>
+</dict></plist>
